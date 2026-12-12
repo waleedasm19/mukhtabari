@@ -8,6 +8,7 @@ const main = $('#main');
 const LS = { get(k, d) { try { const v = localStorage.getItem('elab:' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('elab:' + k, JSON.stringify(v)); } catch (e) { } } };
 const nowISO = () => new Date().toISOString();
 const dateAr = s => { try { return new Date(s).toLocaleDateString('ar', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
+const disp = s => String(s).replace(/^0-/, 'ت-');
 const text = (s) => esc(s || '').replace(/\n/g, '<br>');
 
 /* ================= البيانات ================= */
@@ -60,13 +61,13 @@ EL.app = { toast, saveTable, put };
 
 /* ================= التنقّل ================= */
 let cur = null; // { stage, page }
-const routes = { home: pageHome, lesson: pageLesson, lab: pageLab, teacher: pageTeacher, notebook: pageNotebook, parts: pagePartsBox, settings: pageSettings, view: pageView };
+const routes = { home: pageHome, chap: pageChap, lesson: pageLesson, lab: pageLab, teacher: pageTeacher, notebook: pageNotebook, parts: pagePartsBox, settings: pageSettings, view: pageView };
 function route() {
   const hsh = location.hash.slice(1) || 'home';
   const [pg, ...rest] = hsh.split('-');
   if (cur && cur.stage) cur.stage.destroy();
   cur = { page: pg, arg: rest.join('-') };
-  $$('#nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + pg || (pg === 'lesson' && a.getAttribute('href') === '#home')));
+  $$('#nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + pg || ((pg === 'lesson' || pg === 'chap') && a.getAttribute('href') === '#home')));
   main.innerHTML = '';
   (PUBLIC && (pg === 'teacher' || pg === 'view') ? pageHome : routes[pg] || pageHome)(cur.arg);
   window.scrollTo(0, 0);
@@ -93,6 +94,7 @@ function rerender(key) {
   else if (cur.page === 'lab' && key === 'hw') renderMyCircuits();
   else if (cur.page === 'notebook' && key === 'book') { const y = window.scrollY; route(); window.scrollTo(0, y); }
   else if (cur.page === 'home' && (key === 'prog' || key === 'inbox')) { renderHomeStats(); }
+  else if (cur.page === 'chap' && key === 'prog') route();
 }
 function updateBadges() {
   const n = D.inbox.filter(x => !x.seen).length + D.notes.filter(x => !x.seen && !LS.get('seenN', {})[x.id]).length;
@@ -167,36 +169,46 @@ document.addEventListener('keydown', ev => { if (ev.target.closest('input,textar
 
 /* ================= الصفحة الرئيسية ================= */
 function lessonCount() { return BOOK.ch.reduce((a, c) => a + c.lessons.length, 0); }
+const AR_DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+function allLessons() { return BOOK.ch.flatMap(c => c.lessons); }
 function pageHome() {
-  const last = LS.get('last', null), L = last && BOOK.L[last];
+  const all = allLessons(), last = LS.get('last', null);
+  let L = last && BOOK.L[last]; if (!L) L = all.find(l => !D.prog[l.id]) || all[0];
+  const i = all.indexOf(L), prev = all[i - 1], next = all[i + 1], ch = BOOK.ch.find(c => c.lessons.includes(L));
+  const apps = [['lab', '#lab', 'المختبر'], ['notebook', '#notebook', 'دفتري'], ['parts', '#parts', 'القطع'], ['teacher', '#teacher', 'المعلّم', 'tonly'], ['settings', '#settings', 'الإعدادات']];
   const el = h(`<div class="page home">
-    <section class="hero">
-      <div class="hero-t">
-        <h1>مختبري</h1>
-        <p class="lead">مختبر كامل في جيبك لكتاب «أساسيات الإلكترونيات»: كل تجارب الكتاب، درسًا درسًا، بقطع افتراضية تحترق وتسخن كالحقيقية، ومِلتيمتر وراسم إشارة، ومساحة تبني فيها دوائرك.</p>
-        <div class="cta">${L ? `<a class="btn pri" href="#lesson-${L.id}">تابع: ${esc(L.id.replace('0-', 'ت-'))} ${esc(L.title)}</a>` : `<a class="btn pri" href="#lesson-0-2">ابدأ من قياسك الأول</a>`}<a class="btn" href="#lab">افتح مختبر الدوائر</a></div>
-        <div class="stats"></div>
-      </div>
-      <div class="hero-lab"><div class="stagehost"></div><p class="cap">اضغط على المفتاح لتشعل الضوء، والمس أي قطعة لترى جهدها وتيارها</p></div>
-    </section>
-    <section class="toc"><h2>الدروس حسب الكتاب</h2><div class="parts"></div></section></div>`);
+    <section class="wg" aria-label="اليوم"><div><span class="wtime"></span><p class="wd"></p></div><div class="ring"><span></span></div></section>
+    <nav class="tiles apps" aria-label="الأقسام">${apps.map(([ic, hr, t, c]) => `<a class="tl ${c || ''}" href="${hr}">${EL.tile(ic)}<b>${t}</b>${ic === 'teacher' ? '<span class="dn tb" hidden></span>' : ''}</a>`).join('')}</nav>
+    <section class="np" aria-label="تابع التعلّم"><a class="disc" href="#chap-${ch.n}">${EL.tile('c' + ch.n)}</a><div>
+      <span>${last ? 'تابع من حيث توقفت' : 'ابدأ من هنا'} · ${ch.n ? 'الفصل ' + ch.n : 'التمهيد'}</span><b>${esc(disp(L.id))} ${esc(L.title)}</b>
+      <div class="bar"><i style="width:${Math.round(ch.lessons.filter(l => D.prog[l.id]).length / ch.lessons.length * 100)}%"></i></div>
+      <div class="ctr"><a href="#lesson-${prev ? prev.id : ''}" aria-label="الدرس السابق" aria-disabled="${!prev}">⏵</a><a class="play" href="#lesson-${L.id}" aria-label="افتح الدرس">▶</a><a href="#lesson-${next ? next.id : ''}" aria-label="الدرس التالي" aria-disabled="${!next}">⏴</a></div></div></section>
+    <section class="sec"><h2>الفصول</h2><nav class="tiles chs">${BOOK.ch.map(c => `<a class="tl" href="#chap-${c.n}" data-ch="${c.n}">${EL.tile('c' + c.n)}<b>${c.n ? 'الفصل ' + c.n : 'التمهيد'}</b><small>${esc(c.title)}</small><span class="dn" hidden></span></a>`).join('')}</nav></section>
+    <section class="sec"><h2>جرّب الآن</h2><div class="hero-lab"><div class="stagehost"></div><p class="cap">اضغط على المفتاح لتشعل الضوء، والمس أي قطعة لترى جهدها وتيارها</p></div></section></div>`);
   main.appendChild(el);
   const st = new EL.Stage($('.hero-lab .stagehost', el), {});
   st.load(EL.parseNet(`B1 bat 0,10 0,0 V=9\nS1 sw 0,0 6,0 on=1\nR1 res 6,0 12,0 R=470\nD1 led 12,0 12,5 color=red\nR2 res 6,0 6,10 R=1k\nD2 led 12,5 12,10 color=green\nw 12,10 6,10 0,10\nM1 motor 18,0 18,10\nw 12,0 18,0\nw 18,10 12,10`));
   cur.stage = st;
-  const parts = $('.parts', el);
-  BOOK.parts.forEach((pt, pi) => {
-    const chs = BOOK.ch.filter(c => c.part === pi); if (!chs.length) return;
-    parts.appendChild(h(`<div class="part"><h3>${esc(pt)}</h3>${chs.map(c => `<details class="chap"${c.n === (L ? L.ch : 0) ? ' open' : ''}><summary><span class="cn">${c.n ? c.n : 'ت'}</span><span class="ct">${esc(c.title)}</span><span class="cp" data-ch="${c.n}"></span></summary><ol class="ls">${c.lessons.map(l => `<li><a href="#lesson-${l.id}" data-l="${l.id}"><span class="lid">${esc(l.id.replace(/^0-/, 'ت-'))}</span><span>${esc(l.title)}</span></a></li>`).join('')}</ol></details>`).join('')}</div>`));
-  });
+  const tick = () => { if (!el.isConnected) return; const d = new Date(); $('.wtime', el).textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); setTimeout(tick, 15000); };
+  tick();
   renderHomeStats();
 }
 function renderHomeStats() {
   const el = $('.home'); if (!el) return;
-  const tot = lessonCount(), done = Object.keys(D.prog).filter(k => BOOK.L[k]).length, nIn = D.inbox.filter(x => !x.seen).length;
-  $('.stats', el).innerHTML = `<div><b>${done}</b><span>من ${tot} درسًا أنهيتها</span></div><div><b>${BOOK.ch.reduce((a, c) => a + c.lessons.reduce((b, l) => b + (l.labs || []).length, 0), 0)}</b><span>تجربة جاهزة للتشغيل</span></div><a href="#teacher"><b>${nIn}</b><span>${nIn ? 'رسالة جديدة من المعلّم' : 'لا رسائل جديدة'}</span></a>`;
-  $$('.ls a', el).forEach(a => a.classList.toggle('done', !!D.prog[a.dataset.l]));
-  $$('.cp', el).forEach(s => { const c = BOOK.ch.find(x => x.n === +s.dataset.ch); const d = c.lessons.filter(l => D.prog[l.id]).length; s.innerHTML = `<i style="width:${Math.round(d / c.lessons.length * 100)}%"></i>`; s.title = `${d} من ${c.lessons.length}`; });
+  const tot = lessonCount(), done = Object.keys(D.prog).filter(k => BOOK.L[k]).length, nIn = D.inbox.filter(x => !x.seen).length, d = new Date(), hr = d.getHours();
+  const labs = BOOK.ch.reduce((a, c) => a + c.lessons.reduce((b, l) => b + (l.labs || []).length, 0), 0);
+  $('.wd', el).innerHTML = `${hr < 12 ? 'صباح الخير' : 'مساء الخير'} — ${AR_DAYS[d.getDay()]} ${d.toLocaleDateString('ar', { day: 'numeric', month: 'long' })}<br>أنهيت <b>${done}</b> من ${tot} درسًا · <b>${labs}</b> تجربة جاهزة`;
+  const p = Math.round(done / tot * 100); $('.ring', el).style.setProperty('--p', p); $('.ring span', el).textContent = p + '%';
+  const tb = $('.tb', el); if (tb) { tb.hidden = !nIn; tb.textContent = nIn; }
+  $$('.chs .tl', el).forEach(a => { const c = BOOK.ch.find(x => x.n === +a.dataset.ch), n = c.lessons.filter(l => D.prog[l.id]).length, b = $('.dn', a); b.hidden = !n; b.textContent = n === c.lessons.length ? '✓' : n + '/' + c.lessons.length; });
+}
+function pageChap(arg) {
+  const c = BOOK.ch.find(x => String(x.n) === arg) || BOOK.ch[0], col = EL.tileColor('c' + c.n), n = c.lessons.filter(l => D.prog[l.id]).length;
+  const el = h(`<div class="page chp"><div class="crumb"><a href="#home">الدروس</a> › ${esc(BOOK.parts[c.part] || '')}</div>
+    <header class="chh">${EL.tile('c' + c.n)}<div><h1>${c.n ? 'الفصل ' + c.n + ': ' : ''}${esc(c.title)}</h1><p>${n} من ${c.lessons.length} دروس منتهية</p></div></header>
+    <ol class="lsn">${c.lessons.map(l => `<li><a href="#lesson-${l.id}" class="${D.prog[l.id] ? 'done' : ''}"><span class="n" style="background:${col}">${esc(disp(l.id))}</span><span class="t">${esc(l.title)}<small>${(l.labs || []).length ? (l.labs || []).length + ' تجربة' : ''}${l.widget ? ((l.labs || []).length ? ' · ' : '') + 'تجربة تفاعلية' : ''}</small></span></a></li>`).join('')}</ol>
+    <nav class="pn">${BOOK.ch.find(x => x.n === c.n - 1) ? `<a class="btn" href="#chap-${c.n - 1}">→ الفصل السابق</a>` : '<span></span>'}${BOOK.ch.find(x => x.n === c.n + 1) ? `<a class="btn pri" href="#chap-${c.n + 1}">الفصل التالي ←</a>` : ''}</nav></div>`);
+  main.appendChild(el);
 }
 
 /* ================= صفحة الدرس ================= */
@@ -207,8 +219,8 @@ function pageLesson(id) {
   const disp = s => s.replace(/^0-/, 'ت-');
   const labs = (L.labs || []).slice();
   const el = h(`<div class="page lesson">
-    <div class="crumb"><a href="#home">الدروس</a> › <span>الفصل ${ch.n || 'التمهيدي'}: ${esc(ch.title)}</span></div>
-    <header class="lh"><span class="big">${esc(disp(L.id))}</span><h1>${esc(L.title)}</h1>
+    <div class="crumb"><a href="#home">الدروس</a> › <a href="#chap-${ch.n}">الفصل ${ch.n || 'التمهيدي'}: ${esc(ch.title)}</a></div>
+    <header class="lh"><a class="lt" href="#chap-${ch.n}" aria-label="الفصل">${EL.tile('c' + ch.n)}</a><span class="big">${esc(disp(L.id))}</span><h1>${esc(L.title)}</h1>
       <label class="donechk"><input type="checkbox" ${D.prog[id] ? 'checked' : ''}> أنهيت الدرس</label></header>
     <div class="chips scroll" role="tablist">${labs.map((b, i) => `<button class="chip" data-i="${i}">${esc(b.t)}</button>`).join('')}${L.widget ? `<button class="chip" data-w="1">${esc(L.wt || 'تجربة تفاعلية')}</button>` : ''}</div>
     <div class="labhost"></div>
@@ -471,7 +483,6 @@ function pageSettings() {
   const s = D.set;
   const el = h(`<div class="page settings"><h1>الإعدادات</h1>
     <section class="card"><h2>المظهر</h2>
-      <label>السمة <select data-k="theme"><option value="auto">تلقائي</option><option value="light">فاتح</option><option value="dark">داكن</option></select></label>
       <label class="chk"><input type="checkbox" data-k="big"> خط أكبر</label>
       <label>رموز المخططات <select data-k="sym"><option value="ansi">الأمريكية ANSI (مقاوم متعرّج)</option><option value="iec">الدولية IEC (مقاوم مستطيل)</option></select></label></section>
     <section class="card"><h2>المحاكاة</h2>
@@ -568,6 +579,7 @@ ${EL.NET_GUIDE}`;
 /* ================= تشغيل ================= */
 function boot() {
   applySettings(); EL.env.T = D.set.T || 25;
+  $$('.ni').forEach(i => i.innerHTML = EL.tile(i.dataset.i));
   $('#askbtn').onclick = () => { $('#ask').hidden = !$('#ask').hidden; renderChat(); if (!$('#ask').hidden) $('#ask textarea').focus(); };
   $('#ask .x').onclick = () => $('#ask').hidden = true;
   $('#ask .clr').onclick = () => { chat = []; LS.set('chat', chat); renderChat(); };
