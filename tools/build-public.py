@@ -28,7 +28,7 @@ html = html.replace('</title>\n', '</title>\n' + head, 1)
 html = html.replace('</body>', '''<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js'));</script>
 </body>''', 1)
 open(os.path.join(OUT, 'index.html'), 'w', encoding='utf-8').write(html)
-manifest = {"name": "مختبري للإلكترونيات", "short_name": "مختبري", "lang": "ar", "dir": "rtl",
+manifest = {"name": "مختبري — مختبر الإلكترونيات", "short_name": "مختبري", "lang": "ar", "dir": "rtl",
             "description": "مختبر إلكترونيات مجاني: دروس وتجارب ومحاكي دوائر.",
             "start_url": "./", "scope": "./", "display": "standalone", "orientation": "any",
             "background_color": "#ffffff", "theme_color": "#111315",

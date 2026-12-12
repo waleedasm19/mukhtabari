@@ -1,5 +1,5 @@
 // يعمل التطبيق بلا إنترنت بعد أول فتح. يتغيّر الإصدار تلقائيًا مع كل بناء.
-const C = 'elab-96ef2d77b5', FILES = ["./", "index.html", "js/app.js", "js/book.js", "js/draw.js", "js/dsl.js", "js/engine.js", "js/instruments.js", "js/lessons1.js", "js/lessons2.js", "js/lessons3.js", "js/lessons4.js", "js/mcu.js", "js/partinfo.js", "js/parts.js", "js/stage.js", "js/widgets.js", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon.svg", "manifest.webmanifest"];
+const C = 'elab-3553f17e5e', FILES = ["./", "index.html", "js/app.js", "js/book.js", "js/draw.js", "js/dsl.js", "js/engine.js", "js/instruments.js", "js/lessons1.js", "js/lessons2.js", "js/lessons3.js", "js/lessons4.js", "js/mcu.js", "js/partinfo.js", "js/parts.js", "js/stage.js", "js/widgets.js", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon.svg", "manifest.webmanifest"];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

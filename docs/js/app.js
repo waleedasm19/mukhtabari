@@ -172,7 +172,7 @@ function pageHome() {
   const el = h(`<div class="page home">
     <section class="hero">
       <div class="hero-t">
-        <h1>مختبري للإلكترونيات</h1>
+        <h1>مختبري</h1>
         <p class="lead">مختبر كامل في جيبك لكتاب «أساسيات الإلكترونيات»: كل تجارب الكتاب، درسًا درسًا، بقطع افتراضية تحترق وتسخن كالحقيقية، ومِلتيمتر وراسم إشارة، ومساحة تبني فيها دوائرك.</p>
         <div class="cta">${L ? `<a class="btn pri" href="#lesson-${L.id}">تابع: ${esc(L.id.replace('0-', 'ت-'))} ${esc(L.title)}</a>` : `<a class="btn pri" href="#lesson-0-2">ابدأ من قياسك الأول</a>`}<a class="btn" href="#lab">افتح مختبر الدوائر</a></div>
         <div class="stats"></div>
@@ -509,7 +509,7 @@ function pageSettings() {
       toast('استُوردت النسخة'); route();
     } catch (er) { toast('الملف غير صالح'); }
   };
-  const sh = $('.shr', el); if (sh) sh.onclick = () => { const u = location.href.split('#')[0]; if (navigator.share) navigator.share({ title: 'مختبري للإلكترونيات', text: 'مختبر إلكترونيات مجاني بالعربي: دروس وتجارب ومحاكي دوائر وملتيمتر وراسم إشارة.', url: u }).catch(() => { }); else navigator.clipboard.writeText(u).then(() => toast('نُسخ الرابط')); };
+  const sh = $('.shr', el); if (sh) sh.onclick = () => { const u = location.href.split('#')[0]; if (navigator.share) navigator.share({ title: 'مختبري', text: 'مختبر إلكترونيات مجاني بالعربي: دروس وتجارب ومحاكي دوائر وملتيمتر وراسم إشارة.', url: u }).catch(() => { }); else navigator.clipboard.writeText(u).then(() => toast('نُسخ الرابط')); };
   $('.cpy', el).onclick = () => navigator.clipboard && navigator.clipboard.writeText(EL.NET_GUIDE).then(() => toast('نُسخت'), () => { });
 }
 
